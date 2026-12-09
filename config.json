@@ -1,0 +1,26 @@
+{
+  "guild_id": "706246653937713162",
+  "game_chat_channel_id": "1316837993126035568",
+  "export_channel": "1579712870315335691",
+  "exclude_ids": [
+    "708148807006945380 # staff category",
+    "870026248603172974 # information category",
+    "1311936188617326593",
+    "1197227639602151476",
+    "1317285844985446502",
+    "1172405228579078176",
+    "843130144121421844",
+    "1576908820175921263",
+    "810747565351501825 # vc category",
+    "1574638072690253945",
+    "876572447292420106",
+    "870034010498277457"
+  ],
+  "include_private_threads": false,
+  "relay_author_names": [
+    "Empires Pierce Bot"
+  ],
+  "relay_author_ids": [],
+  "interval_days": 5,
+  "timezone": "America/New_York"
+}

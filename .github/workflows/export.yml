@@ -1,0 +1,37 @@
+name: EP export
+
+on:
+  schedule:
+    # Checks daily at 4:30 PM Eastern (21:30 UTC; 5:30 PM during daylight saving time, Mar–Nov)
+    # and exports when 5 days have passed since the last export.
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Export and post to Discord
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python -m exporter
+          else
+            python -m exporter --scheduled
+          fi
+      - name: Remember when the last export ran
+        run: |
+          git config user.name "ep-exporter"
+          git config user.email "ep-exporter@users.noreply.github.com"
+          git add state
+          git diff --cached --quiet || (git commit -m "Export $(date -u +%Y-%m-%d)" && git push)
