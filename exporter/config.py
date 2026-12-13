@@ -25,7 +25,6 @@ class Config:
     game_chat_channel_id: str
     export_channel: str
     exclude_ids: list[str]
-    include_ids: list[str]              # export only these (empty = every channel)
     include_private_threads: bool
     relay_author_names: list[str]
     relay_author_ids: list[str]
@@ -46,7 +45,6 @@ def load_config() -> Config:
         game_chat_channel_id=clean(d.get("game_chat_channel_id", "")),
         export_channel=clean(d.get("export_channel", "")),
         exclude_ids=[clean(x) for x in d.get("exclude_ids", []) if clean(x)],
-        include_ids=[clean(x) for x in d.get("channels", []) if clean(x)],
         include_private_threads=bool(d.get("include_private_threads", False)),
         relay_author_names=d.get("relay_author_names", ["Empires Pierce Bot"]),
         relay_author_ids=[clean(x) for x in d.get("relay_author_ids", [])],

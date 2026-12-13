@@ -1,29 +1,15 @@
 name: EP export
 
 # Runs only when you start it: Actions → EP export → Run workflow.
-# To bring back the automatic export every 5 days, add this under "on:" and set the
-# run step to use --scheduled:
+# Each run exports everything since the last run.
+# For the automatic export every 5 days, add this under "on:" (the script then skips runs that aren't due):
 #   schedule:
-#     - cron: "30 21 * * *"
-
+#     - cron: "30 21 * * *"   # 4:30 PM Eastern
 on:
   workflow_dispatch:
-    inputs:
-      channels:
-        description: "Channel, category or forum IDs, separated by commas (blank = the list in config.json)"
-        type: string
-        default: ""
-      days:
-        description: "How many days back"
-        type: string
-        default: "5"
-      since:
-        description: "Or a start date, YYYY-MM-DD (overrides days)"
-        type: string
-        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   export:
@@ -38,11 +24,15 @@ jobs:
       - name: Export and post to Discord
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          CHANNELS: ${{ inputs.channels }}
-          DAYS: ${{ inputs.days }}
-          SINCE: ${{ inputs.since }}
         run: |
-          args=()
-          [ -n "$CHANNELS" ] && args+=(--channels "$CHANNELS")
-          if [ -n "$SINCE" ]; then args+=(--since "$SINCE"); elif [ -n "$DAYS" ]; then args+=(--days "$DAYS"); fi
-          python -m exporter "${args[@]}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python -m exporter --scheduled
+          else
+            python -m exporter
+          fi
+      - name: Remember when the last export ran
+        run: |
+          git config user.name "ep-exporter"
+          git config user.email "ep-exporter@users.noreply.github.com"
+          git add state
+          git diff --cached --quiet || (git commit -m "Export $(date -u +%Y-%m-%d)" && git push)

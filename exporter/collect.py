@@ -1,4 +1,4 @@
-"""Find the channels, threads and forum posts to export (the ones you list, or everything minus exclusions) and pull the period's messages."""
+"""Find every channel, thread and forum post the bot can read, minus the excluded IDs, and pull the period's messages."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -34,19 +34,14 @@ class Collected:
     threads: list[Thread] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)      # no access
     excluded: list[str] = field(default_factory=list)     # by config
-    group: dict[str, str] = field(default_factory=dict)   # label -> the channel or forum whose file it goes in
-    not_found: list[str] = field(default_factory=list)    # requested IDs that aren't channels the bot can see
 
 
-def collect(discord: Discord, cfg: Config, start: datetime, end: datetime,
-            only: set[str] | None = None) -> Collected:
-    """only: channel, category, forum or thread IDs to export. Empty or None means every channel."""
+def collect(discord: Discord, cfg: Config, start: datetime, end: datetime) -> Collected:
     tz = cfg.timezone
     after, until = snowflake_for(start), snowflake_for(end)
     out = Collected()
     channels = {c["id"]: c for c in discord.guild_channels(cfg.guild_id)}
-    # When you list channels, you get exactly those: the exclude list only applies to "export everything".
-    excluded = (set() if only else set(cfg.exclude_ids)) | ({cfg.export_channel} if cfg.export_channel else set())
+    excluded = set(cfg.exclude_ids) | ({cfg.export_channel} if cfg.export_channel else set())
 
     def is_excluded(c: dict) -> bool:
         chain, cur = [], c
@@ -54,16 +49,6 @@ def collect(discord: Discord, cfg: Config, start: datetime, end: datetime,
             chain.append(cur["id"])
             cur = channels.get(cur.get("parent_id") or "")
         return any(i in excluded for i in chain)
-
-    def chain_of(c: dict) -> list[str]:
-        chain, cur = [], c
-        while cur:
-            chain.append(cur["id"])
-            cur = channels.get(cur.get("parent_id") or "")
-        return chain
-
-    def wanted(c: dict) -> bool:
-        return not only or any(i in only for i in chain_of(c))
 
     def name(c: dict) -> str:
         return c.get("name") or c["id"]
@@ -87,14 +72,11 @@ def collect(discord: Discord, cfg: Config, start: datetime, end: datetime,
         if c.get("type") not in TEXT_TYPES:
             continue
         label = name(c)
-        if not wanted(c):
-            continue
         if is_excluded(c):
             out.excluded.append(label)
             continue
         if c["id"] == cfg.game_chat_channel_id:
             out.game_label = label
-        out.group[label] = label
         out.msgs += fetch(c["id"], label, c.get("last_message_id"))
 
     # 2. Threads and forum posts: active ones, plus ones archived since the last run
@@ -121,8 +103,6 @@ def collect(discord: Discord, cfg: Config, start: datetime, end: datetime,
             continue
         parent = channels.get(t.get("parent_id") or "", {})
         title = t.get("name") or t["id"]
-        if not wanted(t):
-            continue
         if is_excluded(t):
             out.excluded.append(f"{name(parent)} › {title}")
             continue
@@ -132,7 +112,6 @@ def collect(discord: Discord, cfg: Config, start: datetime, end: datetime,
         label = (f"forum {name(parent)} › {title}" if is_forum else f"{name(parent)} › thread: {title}")
         if tags:
             label += f" [{', '.join(tags)}]"
-        out.group[label] = name(parent)
         got = fetch(t["id"], label, t.get("last_message_id"))
         out.msgs += got
         if got:
@@ -140,8 +119,5 @@ def collect(discord: Discord, cfg: Config, start: datetime, end: datetime,
             starter = got[0].author if int(t["id"]) > after else ""  # a new post's first message is its opener
             out.threads.append(Thread(t["id"], label, name(parent), title, tags, created, len(got), starter))
 
-    if only:
-        seen = set(channels) | set(threads)
-        out.not_found = sorted(i for i in only if i not in seen)
     out.msgs.sort(key=lambda m: m.time)
     return out
